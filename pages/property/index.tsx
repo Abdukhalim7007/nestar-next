@@ -11,6 +11,7 @@ import { Property } from '../../libs/types/property/property';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import { Direction } from '../../libs/enums/common.enum';
+import { get } from 'http';
 
 export const getStaticProps = async ({ locale }: any) => ({
 	props: {
@@ -43,9 +44,13 @@ const PropertyList: NextPage = ({ initialInput, ...props }: any) => {
 		setCurrentPage(searchFilter.page === undefined ? 1 : searchFilter.page);
 	}, [router]);
 
-	useEffect(() => {}, [searchFilter]);
+	useEffect(() => {
+		// Backend Refetch
+		console.log('searchFilter:', searchFilter);
+		// getPropertiesRefetch({input: searchFilter}).then();
+	}, [searchFilter]);
 
-	/** HANDLERS **/
+	/** HANDLERS **/ 
 	const handlePaginationChange = async (event: ChangeEvent<unknown>, value: number) => {
 		searchFilter.page = value;
 		await router.push(
