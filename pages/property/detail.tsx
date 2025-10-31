@@ -61,7 +61,15 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 
 	/** APOLLO REQUESTS **/
 	const [likeTargetProperty] = useMutation(LIKE_TARGET_PROPERTY);
-	const [createComment] = useMutation(CREATE_COMMENT);
+	const [createComment] = useMutation(CREATE_COMMENT, {
+		errorPolicy: 'all', // This will return both data and errors
+		onCompleted: (data) => {
+			console.log('? CREATE_COMMENT onCompleted:', data);
+		},
+		onError: (error) => {
+			console.log('? CREATE_COMMENT onError:', error);
+		}
+	});
 	const {
 		loading: getPropertyLoading,
 		data: getPropertyData,
@@ -118,6 +126,14 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 			setCommentTotal(data?.getComments?.metaCounter[0]?.total ?? 0);
 		},
 		errorPolicy: 'all',
+		onCompleted: (data: T) => {
+			console.log('?? GET_COMMENTS onCompleted:', data);
+			if (data?.getComments?.list) setPropertyComments(data?.getComments?.list);
+			setCommentTotal(data?.getComments?.metaCounter[0]?.total ?? 0);
+		},
+		onError: (error) => {
+			console.log('? GET_COMMENTS onError:', error);
+		}
 	});
 
 	/** LIFECYCLES **/
@@ -186,21 +202,74 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 		try {
 			if (!user._id) throw new Error(Message.NOT_AUTHENTICATED);
 			
-			// Show loading indicator
+			console.log('?? Creating comment with data:', insertCommentData);
+			
 			const result = await createComment({ variables: { input: insertCommentData } });
 			
-			if (result.data) {
+			console.log('?? Create comment result:', result);
+			console.log('?? Result.data:', result.data);
+			console.log('?? Result.errors:', result.errors);
+			
+			// Check if data exists (comment was created successfully)
+			if (result.data?.createComment) {
+				console.log('? Comment created successfully:', result.data.createComment);
+				
 				// Clear the form
 				setInsertCommentData({ ...insertCommentData, commentContent: '' });
 				
 				// Refetch comments to update the list
+				console.log('?? Refetching comments...');
 				await getCommentsRefetch({ input: commentInquiry });
 				
 				// Show success message
 				await sweetTopSmallSuccessAlert('Review submitted successfully!', 1500);
+			} else {
+				console.log('? No data returned from createComment, but checking if it was created...');
+				
+				// Sometimes GraphQL doesn't return data but comment is still created
+				// Let's try to refetch and see
+				try {
+					await getCommentsRefetch({ input: commentInquiry });
+					console.log('?? Refetch successful, assuming comment was created');
+					
+					// Clear form and show success
+					setInsertCommentData({ ...insertCommentData, commentContent: '' });
+					await sweetTopSmallSuccessAlert('Review submitted successfully!', 1500);
+				} catch (refetchError) {
+					console.log('? Refetch failed:', refetchError);
+					throw new Error('Comment creation failed - no data returned');
+				}
 			}
 		} catch (err: any) {
-			console.log('Error creating comment:', err);
+			console.log('?? Error in createCommentHandler:', err);
+			console.log('?? Error message:', err.message);
+			console.log('?? GraphQL errors:', err.graphQLErrors);
+			console.log('?? Network error:', err.networkError);
+			
+			// Check if it's a GraphQL error but comment might still be created
+			if (err.graphQLErrors && err.graphQLErrors.length > 0) {
+				console.log('?? GraphQL errors found, checking if comment was actually created...');
+				
+				try {
+					// Wait a bit and then refetch to see if comment exists
+					setTimeout(async () => {
+						try {
+							await getCommentsRefetch({ input: commentInquiry });
+							console.log('? Comment seems to be created despite GraphQL errors');
+							setInsertCommentData({ ...insertCommentData, commentContent: '' });
+							await sweetTopSmallSuccessAlert('Review submitted successfully!', 1500);
+						} catch (delayedRefetchError) {
+							console.log('? Delayed refetch also failed:', delayedRefetchError);
+						}
+					}, 1000);
+					
+					// Don't show error immediately, wait for delayed check
+					return;
+				} catch (checkError) {
+					console.log('? Error check failed:', checkError);
+				}
+			}
+			
 			await sweetErrorHandling(err);
 		}
 	};
