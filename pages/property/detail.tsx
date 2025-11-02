@@ -110,7 +110,7 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 		refetch: getCommentsRefetch,
 	} = useQuery(GET_COMMENTS, {
 		fetchPolicy: 'cache-and-network',
-		variables: { input: initialComment },
+		variables: { input: commentInquiry },
 		skip: !commentInquiry.search.commentRefId,
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
@@ -184,12 +184,22 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 	const createCommentHandler = async () => {
 		try {
 			if (!user._id) throw new Error(Message.NOT_AUTHENTICATED);
-			await createComment({ variables: { input: insertCommentData } });
+			
+			// Debug logging
+			console.log('Creating comment with data:', insertCommentData);
+			console.log('User ID:', user._id);
+			console.log('Comment inquiry:', commentInquiry);
+			
+			const result = await createComment({ variables: { input: insertCommentData } });
+			console.log('Comment creation result:', result);
 
 			setInsertCommentData({ ...insertCommentData, commentContent: '' });
 
 			await getCommentsRefetch({ input: commentInquiry });
 		} catch (err: any) {
+			console.error('Comment creation error:', err);
+			console.error('Error message:', err.message);
+			console.error('Error details:', err.graphQLErrors);
 			await sweetErrorHandling(err);
 		}
 	};

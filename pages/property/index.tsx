@@ -47,7 +47,7 @@ const PropertyList: NextPage = ({ initialInput, ...props }: any) => {
 		refetch: getPropertiesRefetch,
 	} = useQuery(GET_PROPERTIES, {
 		fetchPolicy: 'cache-and-network',
-		variables: { input: initialInput },
+		variables: { input: searchFilter },
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
 			setProperties(data?.getProperties?.list);
@@ -68,8 +68,8 @@ const PropertyList: NextPage = ({ initialInput, ...props }: any) => {
 	useEffect(() => {
 		// Backend Refetch
 		console.log('searchFilter:', searchFilter);
-		// getPropertiesRefetch({input: searchFilter}).then();
-	}, [searchFilter]);
+		getPropertiesRefetch({input: searchFilter}).then();
+	}, [searchFilter, getPropertiesRefetch]);
 
 	/** HANDLERS **/
 	const handlePaginationChange = async (event: ChangeEvent<unknown>, value: number) => {
@@ -92,7 +92,7 @@ const PropertyList: NextPage = ({ initialInput, ...props }: any) => {
 			await likeTargetProperty({
 				variables: { input: id },
 			});
-			await getPropertiesRefetch({ input: initialInput });
+			await getPropertiesRefetch({ input: searchFilter });
 
 			await sweetTopSmallSuccessAlert('success', 800);
 		} catch (err: any) {
