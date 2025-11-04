@@ -46,7 +46,7 @@ const PropertyList: NextPage = ({ initialInput, ...props }: any) => {
 		error: getPropertiesError,
 		refetch: getPropertiesRefetch,
 	} = useQuery(GET_PROPERTIES, {
-		fetchPolicy: 'cache-and-network',
+		fetchPolicy: 'network-only',
 		variables: { input: searchFilter },
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
@@ -93,7 +93,6 @@ const PropertyList: NextPage = ({ initialInput, ...props }: any) => {
 				variables: { input: id },
 			});
 			await getPropertiesRefetch({ input: searchFilter });
-
 			await sweetTopSmallSuccessAlert('success', 800);
 		} catch (err: any) {
 			console.log('ERROR, likePropertyHandler:', err.message);
