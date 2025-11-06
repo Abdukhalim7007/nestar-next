@@ -1,5 +1,5 @@
 import React, { ChangeEvent, useEffect, useState } from 'react';
-import { Box, Button, Checkbox, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
 import withLayoutFull from '../../libs/components/layout/LayoutFull';
 import { NextPage } from 'next';
@@ -27,12 +27,12 @@ import RemoveRedEyeIcon from '@mui/icons-material/RemoveRedEye';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import 'swiper/css';
 import 'swiper/css/pagination';
-import { GET_COMMENTS, GET_PROPERTIES, GET_PROPERTY } from '../../apollo/user/query';
+import { GET_PROPERTIES, GET_PROPERTY } from '../../apollo/user/query';
 import { T } from '../../libs/types/common';
 import { Direction, Message } from '../../libs/enums/common.enum';
 import { CREATE_COMMENT, LIKE_TARGET_PROPERTY } from '../../apollo/user/mutation';
 import { sweetErrorHandling, sweetMixinErrorAlert, sweetTopSmallSuccessAlert } from '../../libs/sweetAlert';
-import { create } from 'domain';
+import { GET_COMMENTS } from '../../apollo/admin/query';
 
 SwiperCore.use([Autoplay, Navigation, Pagination]);
 
@@ -60,8 +60,10 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 	});
 
 	/** APOLLO REQUESTS **/
+
 	const [likeTargetProperty] = useMutation(LIKE_TARGET_PROPERTY);
 	const [createComment] = useMutation(CREATE_COMMENT);
+
 	const {
 		loading: getPropertyLoading,
 		data: getPropertyData,
@@ -99,7 +101,7 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 		skip: !propertyId && !property,
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
-			if (data?.getProperties?.list) setDestinationProperties(data?.getProperties?.list);
+			if (data?.getProperties.list) setDestinationProperties(data?.getProperties?.list);
 		},
 	});
 
@@ -137,9 +139,7 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 	}, [router]);
 
 	useEffect(() => {
-		if (commentInquiry.search.commentRefId) {
-			getCommentsRefetch({ input: commentInquiry });
-		}
+		if (commentInquiry.search.commentRefId) getCommentsRefetch({ input: commentInquiry });
 	}, [commentInquiry]);
 
 	/** HANDLERS **/
@@ -153,9 +153,9 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 			if (!id) return;
 			if (!user._id) throw new Error(Message.NOT_AUTHENTICATED);
 
-			await likeTargetProperty({
-				variables: { input: id },
-			});
+			// execute liketTargetProperty Mutation
+			await likeTargetProperty({ variables: { input: id } });
+			// execute getPropertiesRefetch
 			await getPropertyRefetch({ input: id });
 			await getPropertiesRefetch({
 				input: {
@@ -184,22 +184,12 @@ const PropertyDetail: NextPage = ({ initialComment, ...props }: any) => {
 	const createCommentHandler = async () => {
 		try {
 			if (!user._id) throw new Error(Message.NOT_AUTHENTICATED);
-
-			// Debug logging
-			console.log('Creating comment with data:', insertCommentData);
-			console.log('User ID:', user._id);
-			console.log('Comment inquiry:', commentInquiry);
-
-			const result = await createComment({ variables: { input: insertCommentData } });
-			console.log('Comment creation result:', result);
+			await createComment({ variables: { input: insertCommentData } });
 
 			setInsertCommentData({ ...insertCommentData, commentContent: '' });
 
 			await getCommentsRefetch({ input: commentInquiry });
 		} catch (err: any) {
-			console.error('Comment creation error:', err);
-			console.error('Error message:', err.message);
-			console.error('Error details:', err.graphQLErrors);
 			await sweetErrorHandling(err);
 		}
 	};
