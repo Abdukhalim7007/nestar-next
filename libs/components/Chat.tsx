@@ -8,7 +8,7 @@ import { useRouter } from 'next/router';
 import ScrollableFeed from 'react-scrollable-feed';
 import { RippleBadge } from '../../scss/MaterialTheme/styled';
 import { useReactiveVar } from '@apollo/client';
-import {  userVar } from '../../apollo/store';
+import { socketVar, userVar } from '../../apollo/store';
 import { Member } from '../types/member/member';
 import { Messages, REACT_APP_API_URL } from '../config';
 import { sweetErrorAlert } from '../sweetAlert';
@@ -40,13 +40,13 @@ const NewMessage = (type: any) => {
 interface MessagePayload {
 	event: string;
 	text: string;
-	memberData: Member;
+	memberData: Member | null;
 }
 
 interface InfoPayload {
 	event: string;
 	totalClients: number;
-	memberData: Member;
+	memberData: Member | null;
 	action: string;
 }
 
@@ -59,7 +59,33 @@ const Chat = () => {
 	const [openButton, setOpenButton] = useState(false);
 	const router = useRouter();
 	const user = useReactiveVar(userVar);
-	// const socket = useReactiveVar(socketVar);
+	const socket = useReactiveVar(socketVar);
+
+	/** LIFECYCLES **/
+
+	useEffect(() => {
+		socket.onmessage = (msg) => {
+			const data = JSON.parse(msg.data);
+			console.log('WebSocket message:', data);
+
+			switch (data.event) {
+				case 'info':
+					const newInfo: InfoPayload = data;
+					setOnlineUsers(newInfo.totalClients);
+					break;
+				case 'getMessages':
+					const list: MessagePayload[] = data.list;
+					setMessagesList(list);
+					break;
+				case 'message':
+					const newMessage: MessagePayload = data;
+					messagesList.push(newMessage);
+					setMessagesList([...messagesList]);
+					break;
+			}
+		};
+	}, [socket, messagesList]);
+
 	useEffect(() => {
 		const timeoutId = setTimeout(() => {
 			setOpenButton(true);
@@ -97,7 +123,7 @@ const Chat = () => {
 	const onClickHandler = () => {
 		if (!messageInput) sweetErrorAlert(Messages.error4);
 		else {
-			// socket.send(JSON.stringify({ event: 'message', data: messageInput }));
+			socket.send(JSON.stringify({ event: 'message', data: messageInput }));
 			setMessageInput('');
 		}
 	};
